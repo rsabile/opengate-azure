@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "namePrefix": {
+      "value": "opengate"
+    },
+    "vmSize": {
+      "value": "Standard_D4s_v3"
+    },
+    "dedicatedNodeCount": {
+      "value": 2
+    },
+    "lowPriorityNodeCount": {
+      "value": 0
+    },
+    "gateDockerImage": {
+      "value": "opengatecollaboration/gate:9.2-docker"
+    },
+    "fileShareName": {
+      "value": "gate-results"
+    },
+    "fileShareQuotaGB": {
+      "value": 100
+    }
+  }
+}
