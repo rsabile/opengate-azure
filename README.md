@@ -25,17 +25,23 @@ Deploy Azure Batch with OpenGATE in Docker mode, using Azure File Shares for res
 ## Project Structure
 
 ```
+docker/
+  Dockerfile                # Multi-stage Dockerfile for GATE ARM64 build
 infra/
-  main.bicep              # Main Bicep template
-  parameters.json         # Deployment parameters
+  main.bicep                # Main Bicep template
+  parameters.json           # Deployment parameters
   modules/
-    storage.bicep          # Storage Account + File Shares
-    batch.bicep            # Batch Account + Docker Pool
+    acr.bicep               # Azure Container Registry
+    storage.bicep            # Storage Account + File Shares
+    batch.bicep              # Batch Account + Docker Pool
 scripts/
-  deploy.sh               # Deployment script
-  submit_gate_job.py       # GATE job submission
-  file-share-ops.sh        # File upload/download
-  requirements.txt         # Python dependencies
+  deploy.sh                 # Deployment script
+  submit_gate_job.py         # GATE job submission
+  file-share-ops.sh          # File upload/download
+  requirements.txt           # Python dependencies
+.github/
+  workflows/
+    build-and-deploy.yml     # CI/CD: Build ARM64 image + deploy infra
 ```
 
 ## Deployment
@@ -48,6 +54,7 @@ chmod +x scripts/deploy.sh
 ```
 
 This creates:
+- An **Azure Container Registry (ACR)** to host custom Docker images (ARM64)
 - A **Storage Account** with 3 File Shares:
   - `gate-input`: your GATE macros
   - `gate-results`: simulation results
@@ -97,6 +104,7 @@ Edit [infra/parameters.json](infra/parameters.json) to suit your needs:
 | `lowPriorityNodeCount` | `0` | Spot nodes (cheaper, preemptible) |
 | `gateDockerImage` | `opengatecollaboration/gate:9.2-docker` | GATE Docker image |
 | `fileShareQuotaGB` | `100` | File Share quota in GB |
+| `acrSku` | `Basic` | ACR tier (Basic, Standard, Premium) |
 
 ### Reducing Costs
 
@@ -146,6 +154,85 @@ docker run -i --rm -v $PWD:/APP opengatecollaboration/gate:9.2-docker "-a [nb,10
 ```
 
 Reference: [OpenGATE Docker Documentation](https://opengate.readthedocs.io/en/latest/docker_gate.html)
+
+## Building GATE for ARM64 (aarch64)
+
+The official OpenGATE Docker images are **AMD64 only**. The `docker/Dockerfile` compiles GATE from source for ARM64 in a multi-stage build (Geant4 + ROOT + GATE).
+
+### Build locally
+
+```bash
+# Build for ARM64 (requires Docker Buildx + QEMU on x86 hosts)
+docker buildx create --use
+docker buildx build --platform linux/arm64 -t gate:9.4-arm64 docker/
+
+# Or build & load into local Docker (ARM host only)
+docker build -t gate:9.4-arm64 docker/
+```
+
+### Build & push to ACR
+
+```bash
+# Login to your ACR
+az acr login --name <acr-name>
+
+# Build & push
+docker buildx build --platform linux/arm64 \
+  --push \
+  -t <acr-login-server>/opengate-arm64:v9.4.1 \
+  docker/
+```
+
+### Use the ARM64 image with Azure Batch
+
+Update [infra/parameters.json](infra/parameters.json) to point to your ACR image:
+
+```json
+{
+  "gateDockerImage": {
+    "value": "<acr-login-server>/opengate-arm64:v9.4.1"
+  },
+  "vmSize": {
+    "value": "Standard_D4pds_v6"
+  }
+}
+```
+
+ARM VM sizes on Azure: `Standard_D4pds_v6` (Cobalt 100, 4 vCPU ARM64), `Standard_D8pds_v6`, etc.
+
+## CI/CD (GitHub Actions)
+
+The workflow `.github/workflows/build-and-deploy.yml` automates:
+
+1. **Infrastructure deployment** — deploys ACR + Storage + Batch via Bicep
+2. **ARM64 Docker build** — compiles GATE and pushes to ACR
+
+### Setup
+
+Configure these GitHub repository secrets:
+
+| Secret | Description |
+|--------|-------------|
+| `AZURE_CLIENT_ID` | Service Principal / Federated Identity client ID |
+| `AZURE_TENANT_ID` | Azure AD tenant ID |
+| `AZURE_SUBSCRIPTION_ID` | Azure subscription ID |
+
+Use [OIDC federated credentials](https://learn.microsoft.com/azure/developer/github/connect-from-azure) (recommended) or a Service Principal.
+
+### Trigger
+
+- **Automatic**: push to `main` with changes in `docker/`, `infra/`, or `.github/workflows/`
+- **Manual**: `Actions` → `Build GATE ARM64 & Deploy` → `Run workflow` (configure options)
+
+### Workflow jobs
+
+```
+deploy-infra ───► build-and-push
+  │                   │
+  ├─ Create RG        ├─ az acr login
+  ├─ Deploy Bicep     ├─ QEMU + Buildx setup
+  └─ Output ACR info  └─ Build linux/arm64 → push to ACR
+```
 
 ## Monitoring
 

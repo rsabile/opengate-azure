@@ -22,6 +22,9 @@
     },
     "fileShareQuotaGB": {
       "value": 100
+    },
+    "acrSku": {
+      "value": "Basic"
     }
   }
 }

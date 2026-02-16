@@ -67,6 +67,8 @@ BATCH_ACCOUNT=$(echo "${DEPLOYMENT_OUTPUT}" | jq -r '.properties.outputs.batchAc
 BATCH_ENDPOINT=$(echo "${DEPLOYMENT_OUTPUT}" | jq -r '.properties.outputs.batchAccountEndpoint.value')
 POOL_NAME=$(echo "${DEPLOYMENT_OUTPUT}" | jq -r '.properties.outputs.poolName.value')
 FILE_SHARE=$(echo "${DEPLOYMENT_OUTPUT}" | jq -r '.properties.outputs.fileShareName.value')
+ACR_LOGIN_SERVER=$(echo "${DEPLOYMENT_OUTPUT}" | jq -r '.properties.outputs.acrLoginServer.value')
+ACR_NAME=$(echo "${DEPLOYMENT_OUTPUT}" | jq -r '.properties.outputs.acrName.value')
 
 echo ""
 echo "============================================================"
@@ -77,6 +79,8 @@ echo "  Batch Account    : ${BATCH_ACCOUNT}"
 echo "  Batch Endpoint   : https://${BATCH_ENDPOINT}"
 echo "  Pool Name        : ${POOL_NAME}"
 echo "  File Share       : ${FILE_SHARE}"
+echo "  ACR Login Server : ${ACR_LOGIN_SERVER}"
+echo "  ACR Name         : ${ACR_NAME}"
 echo "============================================================"
 echo ""
 echo "Next steps:"

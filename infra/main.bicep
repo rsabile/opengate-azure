@@ -37,6 +37,26 @@ param fileShareName string = 'gate-results'
 @description('File share quota in GB')
 param fileShareQuotaGB int = 100
 
+@description('ACR SKU tier')
+@allowed([
+  'Basic'
+  'Standard'
+  'Premium'
+])
+param acrSku string = 'Basic'
+
+// ============================================================================
+// Azure Container Registry
+// ============================================================================
+module acr 'modules/acr.bicep' = {
+  name: 'acrDeployment'
+  params: {
+    location: location
+    acrName: '${namePrefix}acr${uniqueSuffix}'
+    acrSku: acrSku
+  }
+}
+
 // ============================================================================
 // Storage Account + File Share
 // ============================================================================
@@ -66,6 +86,8 @@ module batch 'modules/batch.bicep' = {
     storageAccountName: storage.outputs.storageAccountName
     storageAccountId: storage.outputs.storageAccountId
     fileShareName: fileShareName
+    acrLoginServer: acr.outputs.acrLoginServer
+    acrName: acr.outputs.acrName
   }
 }
 
@@ -78,3 +100,5 @@ output fileShareName string = fileShareName
 output batchAccountName string = batch.outputs.batchAccountName
 output batchAccountEndpoint string = batch.outputs.batchAccountEndpoint
 output poolName string = batch.outputs.poolName
+output acrLoginServer string = acr.outputs.acrLoginServer
+output acrName string = acr.outputs.acrName

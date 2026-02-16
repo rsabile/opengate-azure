@@ -33,9 +33,20 @@ param storageAccountId string
 @description('File share name for results')
 param fileShareName string
 
+@description('ACR login server (e.g., myacr.azurecr.io)')
+param acrLoginServer string
+
+@description('ACR name for credential lookup')
+param acrName string
+
 // Reference the existing storage account to get keys
 resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' existing = {
   name: storageAccountName
+}
+
+// Reference ACR for registry credentials
+resource containerRegistry 'Microsoft.ContainerRegistry/registries@2023-11-01-preview' existing = {
+  name: acrName
 }
 
 // Batch Account
@@ -81,6 +92,13 @@ resource batchPool 'Microsoft.Batch/batchAccounts/pools@2024-07-01' = {
           type: 'DockerCompatible'
           containerImageNames: [
             gateDockerImage
+          ]
+          containerRegistries: [
+            {
+              registryServer: acrLoginServer
+              username: containerRegistry.listCredentials().username
+              password: containerRegistry.listCredentials().passwords[0].value
+            }
           ]
         }
       }
